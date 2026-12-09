@@ -127,3 +127,14 @@ dmypy.json
 
 # Pyre type checker
 .pyre/
+
+# ----- Smart Clinic project (local files that should never be committed) -----
+# Editor settings
+.vscode/
+.idea/
+# macOS
+.DS_Store
+# Helper script used once to create GitHub Issues
+create_issues.py
+# Accidental copy of this repo cloned inside itself
+/java-database-capstone/
