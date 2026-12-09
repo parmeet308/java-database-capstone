@@ -1,94 +1,131 @@
-/*this is the style sheet for the adminDashboard. */
+/* adminDashboard.css – layout for the admin dashboard (also reused by doctor and patient pages) */
 
-/* 
-Global Reset (`*`)
+/* ---------- Global reset ---------- */
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
 
-* Purpose: Ensure consistent layout across all browsers.
-* Properties:
+html,
+body {
+  height: 100%;
+  font-family: Arial, sans-serif;
+}
 
-  * `margin: 0` — removes default outer spacing from all elements.
-  * `padding: 0` — removes default inner spacing.
-  * `box-sizing: border-box` — ensures padding and borders are included within the total width/height of elements.
+/* ---------- Layout ---------- */
+.wrapper {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
 
-Base HTML & Body (`html, body`)
+h2 {
+  font-size: 32px;
+  font-weight: bold;
+  margin-bottom: 50px;
+  color: #003e3e;
+}
 
-* Purpose: Establish a full-height layout and apply a standard font across the page.
-* Properties:
+.main-content {
+  flex-grow: 1;
+  padding: 40px;
+  display: flex;
+  flex-direction: column;
+  text-align: center;
+  background-image: url("../images/defineRole/index.png");
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+}
 
-  * `height: 100%` — allows containers to stretch to the full viewport height.
-  * `font-family: Arial, sans-serif` — applies a clean, readable sans-serif font.
+/* ---------- Buttons ---------- */
+button {
+  background-color: #A62B1F;
+  color: white;
+  border: none;
+  border-radius: 12px;
+  padding: 10px 20px;
+  margin-top: 20px;
+  width: 200px;
+  cursor: pointer;
+  font-size: 16px;
+}
 
-Main Layout Wrapper (`.wrapper`)
+button:hover {
+  background-color: #A62B1F;
+  filter: brightness(1.1);
+}
 
-* Purpose: Create a flexible, vertical layout that fills the entire screen.
-* Properties:
+/* Header buttons such as "Add Doctor" */
+.adminBtn {
+  background-color: #f4f4f4;
+  color: #333;
+  font-weight: bold;
+  width: 110px;
+  padding: 10px 0;
+  margin-top: 0;
+  border: none;
+  cursor: pointer;
+}
 
-  * `display: flex` — enables flexbox for layout control.
-  * `flex-direction: column` — stacks children vertically.
-  * `min-height: 100vh` — ensures the wrapper always covers full screen height.
+.adminBtn:hover {
+  background-color: #f4f4f4;
+  color: #A62B1F;
+  filter: none;
+}
 
-Section Heading (`h2`)
+/* ---------- Search and filters ---------- */
+.searchBar {
+  align-self: center;
+}
 
-* Purpose: Style the headings prominently for section separation.
-* Properties:
+.main-content .filter-wrapper {
+  width: auto;
+  justify-content: center;
+  margin: 10px auto 20px;
+}
 
-  * `font-size: 32px` — makes the heading large and noticeable.
-  * `font-weight: bold` — emphasizes text.
-  * `margin-bottom: 50px` — creates space below the heading.
-  * `color: #003e3e` — uses a strong teal for visual anchoring.
+/* ---------- Modal ("Add Doctor") ---------- */
+.modal .input-field {
+  width: 100%;
+  padding: 10px;
+  margin: 8px 0;
+  border-radius: 8px;
+}
 
-Main Content Section (`.main-content`)
+.modal .input-field:focus {
+  outline: none;
+  border-color: #015c5d;
+  box-shadow: 0 0 0 2px #015c5d33;
+}
 
-* Purpose: Layout the main content with padding and a background image.
-* Properties:
+/* ---------- Doctor cards ---------- */
+#content {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 20px;
+}
 
-  * `flex-grow: 1` — lets the content fill the available vertical space.
-  * `padding: 40px` — adds internal spacing around content.
-  * `display: flex` and `flex-direction: column` — organizes content in a vertical stack.
-  * `text-align: center` — centers the text.
-  * `background-image: url("index.png")` — sets a full-screen dashboard background.
-  * `background-size: cover` — ensures the image covers the whole section.
-  * `background-position: center` — centers the image.
-  * `background-repeat: no-repeat` — avoids tiling the image.
-  * `background-attachment: fixed` — fixes the image while scrolling.
+/* ---------- Small screens ---------- */
+@media (max-width: 768px) {
+  .main-content {
+    padding: 20px;
+  }
 
-Primary Button (`button`)
+  h2 {
+    font-size: 24px;
+    margin-bottom: 30px;
+  }
 
-* Purpose: Design prominent, interactive buttons for main actions.
+  button {
+    width: 100%;
+  }
 
-* Properties:
-
-  * `background-color: #A62B1F` — sets a bold red color.
-  * `color: white` — makes text stand out.
-  * `border: none` — removes any outline/border.
-  * `border-radius: 12px` — creates rounded corners.
-  * `padding: 10px 20px` — gives space inside the button.
-  * `margin-top: 20px` — adds spacing above the button.
-  * `width: 200px` — ensures consistent button width.
-  * `cursor: pointer` — shows a hand icon on hover.
-  * `font-size: 16px` — makes the text readable.
-
-* On Hover:
-
-  * Retains the same red background to maintain branding.
-
-Admin Button (`.adminBtn`)
-
-* Purpose: Provide a secondary button style for admin-specific actions.
-
-* Properties:
-
-  * `background-color: #f4f4f4` — uses a light grey background.
-  * `color: #333` — uses dark text for contrast.
-  * `font-weight: bold` — emphasizes text.
-  * `width: 110px` — smaller, compact width.
-  * `padding: 10px 0` — vertical padding only.
-  * `border: none` — clean look.
-  * `cursor: pointer` — indicates it's clickable.
-
-* On Hover**:
-
-   Changes text color to `#A62B1F` for brand consistency while keeping the background same.
-
-
-*/
+  .adminBtn {
+    width: auto;
+    padding: 8px 12px;
+  }
+}
