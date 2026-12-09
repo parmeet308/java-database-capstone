@@ -1,0 +1,30 @@
+# Runs Checkstyle (Google style rules) on the Java backend on every push and pull request.
+name: Lint Backend (Checkstyle)
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  checkstyle:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Download Checkstyle
+        run: |
+          curl -sSL -o checkstyle.jar \
+            https://github.com/checkstyle/checkstyle/releases/download/checkstyle-10.21.4/checkstyle-10.21.4-all.jar
+
+      - name: Run Checkstyle (google_checks.xml)
+        # || true: report style warnings without failing the build for now
+        run: |
+          java -jar checkstyle.jar -c /google_checks.xml \
+               app/src/main/java/com/project/back_end || true
