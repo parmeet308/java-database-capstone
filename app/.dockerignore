@@ -1,0 +1,12 @@
+# Keep the build context small and free of secrets/local files
+target/
+.mvn/
+mvnw
+mvnw.cmd
+HELP.md
+*.log
+.idea/
+.vscode/
+*.iml
+.DS_Store
+.git/
