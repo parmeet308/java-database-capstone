@@ -56,8 +56,8 @@ public class TokenService {
                 .compact();
     }
 
-    /** Read the user identifier back out of a token (throws if the token is invalid or expired). */
-    public String extractEmail(String token) {
+    /** Read the user identifier (email or username) back out of a token. Throws if invalid or expired. */
+    public String extractIdentifier(String token) {
         return Jwts.parser()
                 .verifyWith(getSigningKey())
                 .build()
@@ -66,13 +66,18 @@ public class TokenService {
                 .getSubject();
     }
 
+    /** Same as extractIdentifier (name used by the template's comments). */
+    public String extractEmail(String token) {
+        return extractIdentifier(token);
+    }
+
     /**
      * True if the token is genuine, not expired, and belongs to an existing user of this role.
      * @param user "admin", "doctor" or "patient"
      */
     public boolean validateToken(String token, String user) {
         try {
-            String identifier = extractEmail(token);
+            String identifier = extractIdentifier(token);
             switch (user) {
                 case "admin":
                     return adminRepository.findByUsername(identifier) != null;

@@ -16,12 +16,16 @@ public interface DoctorRepository extends JpaRepository<Doctor, Long> {
     /** The doctor with this email, or null if none. */
     Doctor findByEmail(String email);
 
-    /** Doctors whose name contains the text (case-sensitive, partial match). */
-    @Query("SELECT d FROM Doctor d WHERE d.name LIKE CONCAT('%', :name, '%')")
+    /** Doctors whose name contains the text (partial match, ignores case so "lee" finds "Dr. Sarah Lee"). */
+    @Query("SELECT d FROM Doctor d WHERE LOWER(d.name) LIKE LOWER(CONCAT('%', :name, '%'))")
     List<Doctor> findByNameLike(@Param("name") String name);
 
     /** Name contains the text AND specialty matches, both ignoring case. */
-    List<Doctor> findByNameContainingIgnoreCaseAndSpecialtyIgnoreCase(String name, String specialty);
+    @Query("SELECT d FROM Doctor d " +
+           "WHERE LOWER(d.name) LIKE LOWER(CONCAT('%', :name, '%')) " +
+           "AND LOWER(d.specialty) = LOWER(:specialty)")
+    List<Doctor> findByNameContainingIgnoreCaseAndSpecialtyIgnoreCase(@Param("name") String name,
+                                                                      @Param("specialty") String specialty);
 
     /** Doctors with this specialty, ignoring case. */
     List<Doctor> findBySpecialtyIgnoreCase(String specialty);

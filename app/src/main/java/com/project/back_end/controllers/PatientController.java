@@ -1,52 +1,96 @@
 package com.project.back_end.controllers;
 
+import java.util.HashMap;
+import java.util.Map;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.project.back_end.DTO.Login;
+import com.project.back_end.models.Patient;
+import com.project.back_end.services.PatientService;
+import com.project.back_end.services.Service;
+
+import jakarta.validation.Valid;
+
+/** Patient REST API. Base path: /patient */
+@RestController
+@RequestMapping("/patient")
 public class PatientController {
 
-// 1. Set Up the Controller Class:
-//    - Annotate the class with `@RestController` to define it as a REST API controller for patient-related operations.
-//    - Use `@RequestMapping("/patient")` to prefix all endpoints with `/patient`, grouping all patient functionalities under a common route.
+    @Autowired
+    private PatientService patientService;
 
+    @Autowired
+    private Service service;
 
-// 2. Autowire Dependencies:
-//    - Inject `PatientService` to handle patient-specific logic such as creation, retrieval, and appointments.
-//    - Inject the shared `Service` class for tasks like token validation and login authentication.
+    /** GET /patient/{token} → {"patient": {...}} */
+    @GetMapping("/{token}")
+    public ResponseEntity<Map<String, Object>> getPatient(@PathVariable String token) {
+        ResponseEntity<Map<String, Object>> denied = checkToken(token, "patient");
+        if (denied != null) return denied;
+        return patientService.getPatientDetails(token);
+    }
 
+    /** POST /patient (signup) → 201 / 409 / 500 with {"message"} */
+    @PostMapping
+    public ResponseEntity<Map<String, String>> createPatient(@Valid @RequestBody Patient patient) {
+        Map<String, String> response = new HashMap<>();
+        if (!service.validatePatient(patient)) {
+            response.put("message", "Patient with email id or phone no already exist");
+            return new ResponseEntity<>(response, HttpStatus.CONFLICT);
+        }
+        if (patientService.createPatient(patient) == 1) {
+            response.put("message", "Signup successful");
+            return new ResponseEntity<>(response, HttpStatus.CREATED);
+        }
+        response.put("message", "Internal server error");
+        return new ResponseEntity<>(response, HttpStatus.INTERNAL_SERVER_ERROR);
+    }
 
-// 3. Define the `getPatient` Method:
-//    - Handles HTTP GET requests to retrieve patient details using a token.
-//    - Validates the token for the `"patient"` role using the shared service.
-//    - If the token is valid, returns patient information; otherwise, returns an appropriate error message.
+    /** POST /patient/login  {email|identifier, password} → 200 {"token"} or 401 */
+    @PostMapping("/login")
+    public ResponseEntity<Map<String, String>> login(@RequestBody Login login) {
+        return service.validatePatientLogin(login);
+    }
 
+    /**
+     * GET /patient/{id}/{user}/{token} → {"appointments": [...]}
+     * user = "patient" (own appointments) or "doctor" (viewing a patient's record).
+     */
+    @GetMapping("/{id}/{user}/{token}")
+    public ResponseEntity<Map<String, Object>> getPatientAppointment(@PathVariable Long id,
+                                                                     @PathVariable String user,
+                                                                     @PathVariable String token) {
+        ResponseEntity<Map<String, Object>> denied = checkToken(token, user);
+        if (denied != null) return denied;
+        if ("doctor".equals(user)) {
+            return patientService.getAppointmentsForDoctorView(id);
+        }
+        return patientService.getPatientAppointment(id, token);
+    }
 
-// 4. Define the `createPatient` Method:
-//    - Handles HTTP POST requests for patient registration.
-//    - Accepts a validated `Patient` object in the request body.
-//    - First checks if the patient already exists using the shared service.
-//    - If validation passes, attempts to create the patient and returns success or error messages based on the outcome.
+    /** GET /patient/filter/{condition}/{name}/{token} → {"appointments": [...]} ("null" = no filter) */
+    @GetMapping("/filter/{condition}/{name}/{token}")
+    public ResponseEntity<Map<String, Object>> filterPatientAppointment(@PathVariable String condition,
+                                                                        @PathVariable String name,
+                                                                        @PathVariable String token) {
+        ResponseEntity<Map<String, Object>> denied = checkToken(token, "patient");
+        if (denied != null) return denied;
+        return service.filterPatient(condition, name, token);
+    }
 
-
-// 5. Define the `login` Method:
-//    - Handles HTTP POST requests for patient login.
-//    - Accepts a `Login` DTO containing email/username and password.
-//    - Delegates authentication to the `validatePatientLogin` method in the shared service.
-//    - Returns a response with a token or an error message depending on login success.
-
-
-// 6. Define the `getPatientAppointment` Method:
-//    - Handles HTTP GET requests to fetch appointment details for a specific patient.
-//    - Requires the patient ID, token, and user role as path variables.
-//    - Validates the token using the shared service.
-//    - If valid, retrieves the patient's appointment data from `PatientService`; otherwise, returns a validation error.
-
-
-// 7. Define the `filterPatientAppointment` Method:
-//    - Handles HTTP GET requests to filter a patient's appointments based on specific conditions.
-//    - Accepts filtering parameters: `condition`, `name`, and a token.
-//    - Token must be valid for a `"patient"` role.
-//    - If valid, delegates filtering logic to the shared service and returns the filtered result.
-
-
-
+    /** null if the token is valid; otherwise the 401 response to return. */
+    private ResponseEntity<Map<String, Object>> checkToken(String token, String user) {
+        ResponseEntity<Map<String, String>> check = service.validateToken(token, user);
+        if (check.getBody().isEmpty()) return null;
+        return new ResponseEntity<>(new HashMap<>(check.getBody()), check.getStatusCode());
+    }
 }
-
-

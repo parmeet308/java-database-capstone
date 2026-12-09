@@ -1,31 +1,54 @@
 package com.project.back_end.services;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 
+import com.project.back_end.DTO.Login;
+import com.project.back_end.models.Admin;
+import com.project.back_end.models.Appointment;
+import com.project.back_end.models.Doctor;
+import com.project.back_end.models.Patient;
+import com.project.back_end.repo.AdminRepository;
+import com.project.back_end.repo.DoctorRepository;
+import com.project.back_end.repo.PatientRepository;
+
 /**
- * Shared service with cross-cutting logic (token checks, logins, filters).
- * Module 4 implements validateToken (needed by DashboardController).
- * The remaining methods (steps 4–9 below) are implemented in Module 5.
+ * Shared service: token checks, admin/patient login, doctor filtering,
+ * appointment-time validation and patient appointment filtering.
+ * (Annotation is fully qualified because this class is itself named "Service".)
  */
 @org.springframework.stereotype.Service
 public class Service {
 
-    // 2. Constructor injection. More dependencies (repositories, DoctorService,
-    //    PatientService) will be added here in Module 5.
     private final TokenService tokenService;
+    private final AdminRepository adminRepository;
+    private final DoctorRepository doctorRepository;
+    private final PatientRepository patientRepository;
+    private final DoctorService doctorService;
+    private final PatientService patientService;
 
-    public Service(TokenService tokenService) {
+    public Service(TokenService tokenService,
+                   AdminRepository adminRepository,
+                   DoctorRepository doctorRepository,
+                   PatientRepository patientRepository,
+                   DoctorService doctorService,
+                   PatientService patientService) {
         this.tokenService = tokenService;
+        this.adminRepository = adminRepository;
+        this.doctorRepository = doctorRepository;
+        this.patientRepository = patientRepository;
+        this.doctorService = doctorService;
+        this.patientService = patientService;
     }
 
     /**
-     * 3. Check that a token is valid for a role ("admin", "doctor" or "patient").
-     * @return 200 OK with an EMPTY map if valid,
-     *         401 Unauthorized with {"error": "..."} if invalid or expired.
+     * Check that a token is valid for a role ("admin", "doctor" or "patient").
+     * @return 200 + EMPTY map if valid, 401 + {"error": ...} if invalid or expired.
      */
     public ResponseEntity<Map<String, String>> validateToken(String token, String user) {
         Map<String, String> response = new HashMap<>();
@@ -36,56 +59,111 @@ public class Service {
         return new ResponseEntity<>(response, HttpStatus.OK);
     }
 
-// ---------------------------------------------------------------------------
-// TODO (Module 5): implement the methods below.
-// ---------------------------------------------------------------------------
+    /** Admin login: 200 + {"token"} if username and password match, else 401. */
+    public ResponseEntity<Map<String, String>> validateAdmin(Admin receivedAdmin) {
+        Map<String, String> response = new HashMap<>();
+        try {
+            Admin admin = adminRepository.findByUsername(receivedAdmin.getUsername());
+            if (admin == null || !admin.getPassword().equals(receivedAdmin.getPassword())) {
+                response.put("error", "Invalid username or password");
+                return new ResponseEntity<>(response, HttpStatus.UNAUTHORIZED);
+            }
+            response.put("token", tokenService.generateToken(admin.getUsername()));
+            return new ResponseEntity<>(response, HttpStatus.OK);
+        } catch (Exception e) {
+            response.put("error", "Some internal error occurred");
+            return new ResponseEntity<>(response, HttpStatus.INTERNAL_SERVER_ERROR);
+        }
+    }
 
-// 4. **validateAdmin Method**
-// This method validates the login credentials for an admin user.
-// - It first searches the admin repository using the provided username.
-// - If an admin is found, it checks if the password matches.
-// - If the password is correct, it generates and returns a JWT token (using the admin’s username) with a 200 OK status.
-// - If the password is incorrect, it returns a 401 Unauthorized status with an error message.
-// - If no admin is found, it also returns a 401 Unauthorized.
-// - If any unexpected error occurs during the process, a 500 Internal Server Error response is returned.
-// This method ensures that only valid admin users can access secured parts of the system.
+    /**
+     * Filter doctors by any combination of name, specialty and time.
+     * A value of null, empty or "null" means "no filter". No filters → all doctors.
+     */
+    public Map<String, Object> filterDoctor(String name, String specialty, String time) {
+        boolean n = has(name), s = has(specialty), t = has(time);
 
-// 5. **filterDoctor Method**
-// This method provides filtering functionality for doctors based on name, specialty, and available time slots.
-// - It supports various combinations of the three filters.
-// - If none of the filters are provided, it returns all available doctors.
-// This flexible filtering mechanism allows the frontend or consumers of the API to search and narrow down doctors based on user criteria.
+        if (n && s && t) return doctorService.filterDoctorsByNameSpecilityandTime(name, specialty, time);
+        if (n && s)      return doctorService.filterDoctorByNameAndSpecility(name, specialty);
+        if (n && t)      return doctorService.filterDoctorByNameAndTime(name, time);
+        if (s && t)      return doctorService.filterDoctorByTimeAndSpecility(specialty, time);
+        if (n)           return doctorService.findDoctorByName(name);
+        if (s)           return doctorService.filterDoctorBySpecility(specialty);
+        if (t)           return doctorService.filterDoctorsByTime(time);
 
-// 6. **validateAppointment Method**
-// This method validates if the requested appointment time for a doctor is available.
-// - It first checks if the doctor exists in the repository.
-// - Then, it retrieves the list of available time slots for the doctor on the specified date.
-// - It compares the requested appointment time with the start times of these slots.
-// - If a match is found, it returns 1 (valid appointment time).
-// - If no matching time slot is found, it returns 0 (invalid).
-// - If the doctor doesn’t exist, it returns -1.
-// This logic prevents overlapping or invalid appointment bookings.
+        Map<String, Object> all = new HashMap<>();
+        all.put("doctors", doctorService.getDoctors());
+        return all;
+    }
 
-// 7. **validatePatient Method**
-// This method checks whether a patient with the same email or phone number already exists in the system.
-// - If a match is found, it returns false (indicating the patient is not valid for new registration).
-// - If no match is found, it returns true.
-// This helps enforce uniqueness constraints on patient records and prevent duplicate entries.
+    /**
+     * Is the requested appointment time one of the doctor's free slots on that day?
+     * @return 1 = valid, 0 = time not available, -1 = doctor does not exist
+     */
+    public int validateAppointment(Appointment appointment) {
+        if (appointment.getDoctor() == null || appointment.getDoctor().getId() == null) {
+            return -1;
+        }
+        Optional<Doctor> doctor = doctorRepository.findById(appointment.getDoctor().getId());
+        if (doctor.isEmpty()) {
+            return -1;
+        }
+        if (appointment.getAppointmentTime() == null) {
+            return 0;
+        }
 
-// 8. **validatePatientLogin Method**
-// This method handles login validation for patient users.
-// - It looks up the patient by email.
-// - If found, it checks whether the provided password matches the stored one.
-// - On successful validation, it generates a JWT token and returns it with a 200 OK status.
-// - If the password is incorrect or the patient doesn't exist, it returns a 401 Unauthorized with a relevant error.
-// - If an exception occurs, it returns a 500 Internal Server Error.
-// This method ensures only legitimate patients can log in and access their data securely.
+        List<String> freeSlots = doctorService.getDoctorAvailability(
+                doctor.get().getId(), appointment.getAppointmentTime().toLocalDate());
+        String requestedStart = appointment.getAppointmentTimeOnly().toString(); // e.g. "09:00"
 
-// 9. **filterPatient Method**
-// This method filters a patient's appointment history based on condition and doctor name.
-// - It extracts the email from the JWT token to identify the patient.
-// - Depending on which filters (condition, doctor name) are provided, it delegates the filtering logic to PatientService.
-// - If no filters are provided, it retrieves all appointments for the patient.
-// This flexible method supports patient-specific querying and enhances user experience on the client side.
+        boolean available = freeSlots.stream()
+                .anyMatch(slot -> slot.split("-")[0].trim().equals(requestedStart));
+        return available ? 1 : 0;
+    }
 
+    /** true if no patient already uses this email or phone (OK to register). */
+    public boolean validatePatient(Patient patient) {
+        return patientRepository.findByEmailOrPhone(patient.getEmail(), patient.getPhone()) == null;
+    }
+
+    /** Patient login: 200 + {"token"} if email and password match, else 401. */
+    public ResponseEntity<Map<String, String>> validatePatientLogin(Login login) {
+        Map<String, String> response = new HashMap<>();
+        try {
+            Patient patient = patientRepository.findByEmail(login.getIdentifier());
+            if (patient == null || !patient.getPassword().equals(login.getPassword())) {
+                response.put("error", "Invalid email or password");
+                return new ResponseEntity<>(response, HttpStatus.UNAUTHORIZED);
+            }
+            response.put("token", tokenService.generateToken(patient.getEmail()));
+            return new ResponseEntity<>(response, HttpStatus.OK);
+        } catch (Exception e) {
+            response.put("error", "Some internal error occurred");
+            return new ResponseEntity<>(response, HttpStatus.INTERNAL_SERVER_ERROR);
+        }
+    }
+
+    /**
+     * Filter the logged-in patient's appointments by condition ("past"/"future") and/or doctor name.
+     * "null" means no filter for either value.
+     */
+    public ResponseEntity<Map<String, Object>> filterPatient(String condition, String name, String token) {
+        Patient patient = patientRepository.findByEmail(tokenService.extractIdentifier(token));
+        if (patient == null) {
+            Map<String, Object> response = new HashMap<>();
+            response.put("error", "Patient not found");
+            return new ResponseEntity<>(response, HttpStatus.UNAUTHORIZED);
+        }
+
+        boolean c = has(condition), n = has(name);
+        if (c && n) return patientService.filterByDoctorAndCondition(condition, name, patient.getId());
+        if (c)      return patientService.filterByCondition(condition, patient.getId());
+        if (n)      return patientService.filterByDoctor(name, patient.getId());
+        return patientService.getPatientAppointment(patient.getId(), token);
+    }
+
+    /** True if the value is a real filter (not null, empty or the string "null"). */
+    private static boolean has(String value) {
+        return value != null && !value.isBlank() && !value.equalsIgnoreCase("null");
+    }
 }
